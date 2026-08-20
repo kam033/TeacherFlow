@@ -18,7 +18,9 @@ export default async function LoginPage({
         </div>
 
         <LoginForm error={params.error} />
-        <p className="mt-4 text-xs text-slate-500">حساب تجريبي للتطوير: admin</p>
+        {process.env.NODE_ENV === "development" ? (
+          <p className="mt-4 text-xs text-slate-500">حساب تجريبي للتطوير: admin</p>
+        ) : null}
       </div>
     </main>
   );

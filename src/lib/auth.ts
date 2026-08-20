@@ -14,8 +14,13 @@ type SessionToken = {
   role: UserRole;
 };
 
-const secretKey = process.env.AUTH_SECRET || "dev_teacherflow_secret_change_me";
-const key = new TextEncoder().encode(secretKey);
+function getJwtKey() {
+  const secret = process.env.AUTH_SECRET;
+  if (!secret && process.env.NODE_ENV === "production") {
+    throw new Error("AUTH_SECRET is required in production");
+  }
+  return new TextEncoder().encode(secret ?? "local-dev-secret-change-before-production");
+}
 
 export async function hashPassword(raw: string) {
   return hash(raw, 12);
@@ -30,7 +35,7 @@ export async function createSession(payload: SessionToken) {
     .setProtectedHeader({ alg: "HS256" })
     .setIssuedAt()
     .setExpirationTime(EXPIRES_IN)
-    .sign(key);
+    .sign(getJwtKey());
 
   const store = await cookies();
   store.set(SESSION_COOKIE, token, {
@@ -53,7 +58,7 @@ export async function getSession() {
   if (!token) return null;
 
   try {
-    const { payload } = await jwtVerify(token, key);
+    const { payload } = await jwtVerify(token, getJwtKey());
     return payload as unknown as SessionToken;
   } catch {
     return null;

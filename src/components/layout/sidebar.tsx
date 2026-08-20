@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { LayoutDashboard, Users, GraduationCap, CalendarClock, ClipboardCheck, UserX, Repeat, Shield, FileClock, Bell, FileText, Scale, History, Settings, CalendarCheck2, Search } from "lucide-react";
+import { LayoutDashboard, Users, User, GraduationCap, CalendarClock, ClipboardCheck, UserX, Repeat, Shield, FileClock, Bell, FileText, Scale, History, Settings, CalendarCheck2, Search } from "lucide-react";
 
 const items = [
   { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
@@ -19,7 +19,7 @@ const items = [
   { href: "/settings", label: "Settings", icon: Settings },
   { href: "/global-search", label: "Global Search", icon: Search },
   { href: "/daily-control-center", label: "Daily Control Center", icon: LayoutDashboard },
-  { href: "/profile", label: "My Profile", icon: Users },
+  { href: "/profile", label: "My Profile", icon: User },
 ];
 
 export function Sidebar() {

@@ -7,11 +7,23 @@ export type SubstituteSuggestion = {
   reasons: string[];
 };
 
+function toMinutes(time: string) {
+  const [hour, minute] = time.split(":").map(Number);
+  return hour * 60 + minute;
+}
+
+function overlaps(startA: string, endA: string, startB: string, endB: string) {
+  return toMinutes(startA) < toMinutes(endB) && toMinutes(startB) < toMinutes(endA);
+}
+
 export async function suggestSubstitutes(date: Date, period: number) {
-  const teachers = await prisma.teacher.findMany({
-    where: { status: "ACTIVE" },
-    include: { duties: true, timetables: true, absences: true, leaveRequests: true },
-  });
+  const [teachers, periodSetting] = await Promise.all([
+    prisma.teacher.findMany({
+      where: { status: "ACTIVE" },
+      include: { duties: true, timetables: true, absences: true, leaveRequests: true },
+    }),
+    prisma.periodSetting.findUnique({ where: { order: period } }),
+  ]);
 
   const weekStart = new Date(date);
   weekStart.setDate(date.getDate() - date.getDay());
@@ -38,12 +50,14 @@ export async function suggestSubstitutes(date: Date, period: number) {
     const hasClass = teacher.timetables.some((t) => t.day === day && t.period === period);
     if (hasClass) continue;
 
-    const hasDuty = teacher.duties.some(
-      (d) => d.date.toDateString() === date.toDateString() && Number(d.startTime.split(":")[0]) <= period,
-    );
+    const dutiesToday = teacher.duties.filter((d) => d.date.toDateString() === date.toDateString());
+    const hasDuty = dutiesToday.some((d) => {
+      if (!periodSetting) return false;
+      return overlaps(d.startTime, d.endTime, periodSetting.startTime, periodSetting.endTime);
+    });
     if (hasDuty) {
       score -= 25;
-    } else {
+    } else if (periodSetting || dutiesToday.length === 0) {
       reasons.push("No duty conflict");
     }
 

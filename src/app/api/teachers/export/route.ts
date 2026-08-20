@@ -1,8 +1,10 @@
 import { NextResponse } from "next/server";
 import * as XLSX from "xlsx";
 import { prisma } from "@/lib/prisma";
+import { requireAuth } from "@/lib/auth";
 
 export async function GET(request: Request) {
+  await requireAuth();
   const url = new URL(request.url);
   const format = url.searchParams.get("format") || "csv";
 

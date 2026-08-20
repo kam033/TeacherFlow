@@ -1,8 +1,11 @@
 import { NextResponse } from "next/server";
 import * as XLSX from "xlsx";
 import { prisma } from "@/lib/prisma";
+import { requireRole } from "@/lib/auth";
+import { UserRole } from "@prisma/client";
 
 export async function POST(request: Request) {
+  await requireRole([UserRole.SYSTEM_ADMIN, UserRole.PRINCIPAL, UserRole.ASSISTANT]);
   const form = await request.formData();
   const file = form.get("file") as File | null;
 

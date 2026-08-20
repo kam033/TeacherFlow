@@ -28,7 +28,8 @@ async function resetPassword(formData: FormData) {
   "use server";
   const session = await requireRole([UserRole.SYSTEM_ADMIN]);
   const userId = String(formData.get("userId") || "");
-  const password = String(formData.get("newPassword") || "TeacherFlow2026!");
+  const password = String(formData.get("newPassword") || "").trim();
+  if (!password) return;
 
   await prisma.user.update({
     where: { id: userId },
@@ -113,9 +114,9 @@ export default async function UsersPage() {
                     <input type="hidden" name="status" value={user.status} />
                     <button className="btn-secondary">{user.status === "ACTIVE" ? "Deactivate" : "Activate"}</button>
                   </form>
-                  <form action={resetPassword} className="inline-block">
+                  <form action={resetPassword} className="inline-flex items-center gap-1">
                     <input type="hidden" name="userId" value={user.id} />
-                    <input type="hidden" name="newPassword" value="TeacherFlow2026!" />
+                    <input name="newPassword" type="password" className="input max-w-36" placeholder="New password" required />
                     <button className="btn-secondary">Reset Password</button>
                   </form>
                   <form action={deleteUser} className="inline-block">
