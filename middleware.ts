@@ -7,10 +7,13 @@ const SESSION_COOKIE = "teacherflow_session";
 
 function getJwtKey() {
   const secret = process.env.AUTH_SECRET;
-  if (!secret && process.env.NODE_ENV === "production") {
-    throw new Error("AUTH_SECRET is required in production");
+  if (secret) {
+    return new TextEncoder().encode(secret);
   }
-  return new TextEncoder().encode(secret ?? "local-dev-secret-change-before-production");
+  if (process.env.NODE_ENV === "development") {
+    return new TextEncoder().encode("local-dev-secret-change-before-production");
+  }
+  throw new Error("AUTH_SECRET is required");
 }
 
 export async function middleware(request: NextRequest) {

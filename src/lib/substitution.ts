@@ -17,17 +17,27 @@ function overlaps(startA: string, endA: string, startB: string, endB: string) {
 }
 
 export async function suggestSubstitutes(date: Date, period: number) {
-  const [teachers, periodSetting] = await Promise.all([
-    prisma.teacher.findMany({
-      where: { status: "ACTIVE" },
-      include: { duties: true, timetables: true, absences: true, leaveRequests: true },
-    }),
-    prisma.periodSetting.findUnique({ where: { order: period } }),
-  ]);
+  const day = date.getDay();
+  const dayStart = new Date(date.getFullYear(), date.getMonth(), date.getDate());
+  const dayEnd = new Date(dayStart);
+  dayEnd.setDate(dayEnd.getDate() + 1);
 
   const weekStart = new Date(date);
   weekStart.setDate(date.getDate() - date.getDay());
   const monthStart = new Date(date.getFullYear(), date.getMonth(), 1);
+
+  const [teachers, periodSetting] = await Promise.all([
+    prisma.teacher.findMany({
+      where: { status: "ACTIVE" },
+      include: {
+        duties: { where: { date: { gte: dayStart, lt: dayEnd } } },
+        timetables: { where: { day, period } },
+        absences: { where: { date: { gte: dayStart, lt: dayEnd } } },
+        leaveRequests: { where: { date: { gte: dayStart, lt: dayEnd }, status: "APPROVED" } },
+      },
+    }),
+    prisma.periodSetting.findUnique({ where: { order: period } }),
+  ]);
 
   const substitutions = await prisma.substitution.findMany({
     where: {
@@ -40,7 +50,6 @@ export async function suggestSubstitutes(date: Date, period: number) {
     },
   });
 
-  const day = date.getDay();
   const suggestions: SubstituteSuggestion[] = [];
 
   for (const teacher of teachers) {
