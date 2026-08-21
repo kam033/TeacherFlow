@@ -1,0 +1,268 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  SYSTEM_ADMIN
+  PRINCIPAL
+  ASSISTANT
+  TEACHER
+}
+
+enum UserStatus {
+  ACTIVE
+  INACTIVE
+}
+
+enum AttendanceType {
+  PRESENT
+  ABSENT
+  LATE
+  LEAVE
+  OFFICIAL_DUTY
+}
+
+enum LeaveStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  NEEDS_INFO
+}
+
+enum SubstitutionStatus {
+  PENDING
+  ASSIGNED
+  CONFIRMED
+  COMPLETED
+  CANCELLED
+}
+
+model User {
+  id           String      @id @default(cuid())
+  fullName     String
+  username     String      @unique
+  email        String      @unique
+  passwordHash String
+  role         UserRole
+  status       UserStatus  @default(ACTIVE)
+  createdAt    DateTime    @default(now())
+  updatedAt    DateTime    @updatedAt
+  lastLogin    DateTime?
+  teacher      Teacher?
+  notifications Notification[]
+  leaveRequests LeaveRequest[]
+  activities    ActivityLog[]
+}
+
+model Department {
+  id       String    @id @default(cuid())
+  name     String    @unique
+  teachers Teacher[]
+}
+
+model Subject {
+  id       String    @id @default(cuid())
+  name     String    @unique
+  teachers Teacher[]
+  timetables Timetable[]
+}
+
+model Teacher {
+  id                 String         @id @default(cuid())
+  teacherId          String         @unique
+  fullName           String
+  username           String         @unique
+  email              String         @unique
+  phone              String?
+  subjectId          String?
+  departmentId       String?
+  jobTitle           String?
+  weeklyTeachingLoad Int            @default(0)
+  status             UserStatus     @default(ACTIVE)
+  notes              String?
+  userId             String?        @unique
+  createdAt          DateTime       @default(now())
+  updatedAt          DateTime       @updatedAt
+
+  subject            Subject?       @relation(fields: [subjectId], references: [id])
+  department         Department?    @relation(fields: [departmentId], references: [id])
+  user               User?          @relation(fields: [userId], references: [id])
+  timetables         Timetable[]
+  absences           Absence[]      @relation("TeacherAbsences")
+  substitutionsAsAbsent     Substitution[] @relation("AbsentTeacher")
+  substitutionsAsSubstitute Substitution[] @relation("SubstituteTeacher")
+  duties             Duty[]
+  leaveRequests      LeaveRequest[]
+  attendanceRecords  Attendance[]
+}
+
+model Grade {
+  id         String       @id @default(cuid())
+  name       String       @unique
+  classes    SchoolClass[]
+  timetables Timetable[]
+}
+
+model SchoolClass {
+  id       String      @id @default(cuid())
+  name     String
+  gradeId  String
+  grade    Grade       @relation(fields: [gradeId], references: [id])
+  timetables Timetable[]
+
+  @@unique([gradeId, name])
+}
+
+model PeriodSetting {
+  id        String   @id @default(cuid())
+  name      String
+  order     Int
+  startTime String
+  endTime   String
+
+  @@unique([order])
+}
+
+model Timetable {
+  id             String      @id @default(cuid())
+  teacherId      String
+  subjectId      String
+  gradeId        String?
+  classId        String?
+  day            Int
+  period         Int
+  startTime      String
+  endTime        String
+  room           String?
+  createdAt      DateTime    @default(now())
+
+  teacher        Teacher     @relation(fields: [teacherId], references: [id])
+  subject        Subject     @relation(fields: [subjectId], references: [id])
+  grade          Grade?      @relation(fields: [gradeId], references: [id])
+  class          SchoolClass? @relation(fields: [classId], references: [id])
+
+  @@index([teacherId, day, period])
+}
+
+model Attendance {
+  id          String         @id @default(cuid())
+  teacherId   String
+  date        DateTime
+  type        AttendanceType
+  notes       String?
+  createdAt   DateTime       @default(now())
+
+  teacher     Teacher        @relation(fields: [teacherId], references: [id])
+  @@unique([teacherId, date])
+}
+
+model Absence {
+  id          String       @id @default(cuid())
+  teacherId   String
+  date        DateTime
+  absenceType AttendanceType
+  fullDay     Boolean      @default(true)
+  startTime   String?
+  endTime     String?
+  reason      String?
+  notes       String?
+  createdAt   DateTime     @default(now())
+
+  teacher     Teacher      @relation("TeacherAbsences", fields: [teacherId], references: [id])
+}
+
+model LeaveRequest {
+  id             String      @id @default(cuid())
+  teacherId      String
+  requestedById  String
+  date           DateTime
+  startTime      String
+  endTime        String
+  reason         String
+  notes          String?
+  adminNote      String?
+  status         LeaveStatus @default(PENDING)
+  affectedClasses Int        @default(0)
+  createdAt      DateTime    @default(now())
+  reviewedAt     DateTime?
+
+  teacher        Teacher     @relation(fields: [teacherId], references: [id])
+  requestedBy    User        @relation(fields: [requestedById], references: [id])
+}
+
+model Substitution {
+  id                  String             @id @default(cuid())
+  date                DateTime
+  period              Int
+  grade               String?
+  className           String?
+  subject             String?
+  absentTeacherId     String
+  substituteTeacherId String?
+  status              SubstitutionStatus @default(PENDING)
+  assignedBy          String?
+  reason              String?
+  createdAt           DateTime           @default(now())
+
+  absentTeacher       Teacher            @relation("AbsentTeacher", fields: [absentTeacherId], references: [id])
+  substituteTeacher   Teacher?           @relation("SubstituteTeacher", fields: [substituteTeacherId], references: [id])
+}
+
+model DutyType {
+  id      String   @id @default(cuid())
+  name    String   @unique
+  duties  Duty[]
+}
+
+model Duty {
+  id         String   @id @default(cuid())
+  teacherId  String
+  date       DateTime
+  day        Int
+  dutyTypeId String
+  location   String?
+  startTime  String
+  endTime    String
+  notes      String?
+  createdAt  DateTime @default(now())
+
+  teacher    Teacher  @relation(fields: [teacherId], references: [id])
+  dutyType   DutyType @relation(fields: [dutyTypeId], references: [id])
+}
+
+model Notification {
+  id         String   @id @default(cuid())
+  userId     String
+  title      String
+  body       String
+  read       Boolean  @default(false)
+  createdAt  DateTime @default(now())
+
+  user       User     @relation(fields: [userId], references: [id])
+}
+
+model ActivityLog {
+  id            String   @id @default(cuid())
+  userId         String?
+  action         String
+  entity         String
+  entityId       String?
+  previousValue  String?
+  newValue       String?
+  ipAddress      String?
+  createdAt      DateTime @default(now())
+
+  user          User?     @relation(fields: [userId], references: [id])
+}
+
+model Setting {
+  id          String   @id @default(cuid())
+  key         String   @unique
+  value       String
+  updatedAt   DateTime @updatedAt
+}
